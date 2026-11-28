@@ -11,12 +11,12 @@ device = ('cuda' if torch.cuda.is_available() else
 # Settings (the same in every notebook)
 
 HIDDEN_UNITS = 256
-BATCH = 128                                                #Mini-batch (balance between computation efficiency and gradient stability)
-LEARNING_RATE = 0.001                                      #Adam's standard
-STEPS = 10000                                              #Every model trains for the same number of steps, whatever the size of its training set
-N_EVALS = 60                                               #How many times we measure accuracy and loss during training
-N_VAL = 10000                                              #Images held back from the training set to make the validation set
-VAL_SEED = 0                                               #Fixes which images are in the validation set (the same in every run)
+BATCH = 128                                                # Mini-batch (balance between computation efficiency and gradient stability)
+LEARNING_RATE = 0.001                                      # Adam's standard
+STEPS = 10000                                              # Every model trains for the same number of steps, whatever the size of its training set
+N_EVALS = 60                                               # How many times we measure accuracy and loss during training
+N_VAL = 10000                                              # Images held back from the training set to make the validation set
+VAL_SEED = 0                                               # Fixes which images are in the validation set (the same in every run)
 
 
 #Loading the Data:
@@ -44,7 +44,7 @@ def load_data():
     return split_data(to_tensor(train_dataset), to_tensor(test_dataset))
 
 
-#The Model:
+# The Model:
 
 def make_model(dropout_rate, hidden_units=HIDDEN_UNITS):
     
@@ -73,7 +73,7 @@ def evaluate(model, X, y):
     return correct / len(X), total_loss / len(X)
 
 
-#Training One Model:
+# Training One Model:
 
 def train(data, n_train, dropout_rate, seed, steps=STEPS, n_evals=N_EVALS, learning_rate=LEARNING_RATE,
           hidden_units=HIDDEN_UNITS):
@@ -137,7 +137,7 @@ def train(data, n_train, dropout_rate, seed, steps=STEPS, n_evals=N_EVALS, learn
             "history": history}
 
 
-#Running Lots of Models and Saving the Results:
+# Running Lots of Models and Saving the Results:
 
 def run_name(n_train, dropout_rate, seed, hidden_units=HIDDEN_UNITS):
     name = f"{n_train}_{dropout_rate}_{seed}"
@@ -179,7 +179,7 @@ def run_all(data, sizes, dropout_rates, seeds, cache, quick=True, **settings):
     return results
 
 
-#Summarising the Results:
+# Summarising the Results:
 
 def get_values(results, n_train, dropout_rate, seeds, measure="test_acc", when="best", hidden_units=HIDDEN_UNITS):
     
