@@ -19,7 +19,7 @@ N_VAL = 10000                                              # Images held back fr
 VAL_SEED = 0                                               # Fixes which images are in the validation set (the same in every run)
 
 
-#Loading the Data:
+# Loading the Data:
 
 def to_tensor(dataset):
     X = dataset.data.float().div(255).view(-1, 784)
@@ -82,7 +82,7 @@ def train(data, n_train, dropout_rate, seed, steps=STEPS, n_evals=N_EVALS, learn
     # the starting weights, the order of the mini-batches and the dropout masks.
     # The validation and test sets are the same in every run
     
-    torch.manual_seed(seed) #starting weights and dropout masks
+    torch.manual_seed(seed)                                 #starting weights and dropout masks
     
     g = torch.Generator().manual_seed(seed)                 #which images we train on and the batch order
     
