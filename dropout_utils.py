@@ -30,13 +30,13 @@ def line(ax, x, values, label, color=None, linestyle='-', shade=False):
         stds.append(std)
     means = np.array(means)
     stds = np.array(stds)
-    line = ax.plot(x, means, marker='o', label=label, color=color, linestyle=linestyle)
+    line, = ax.plot(x, means, marker='o', label=label, color=color, linestyle=linestyle)
     if shade: 
         ax.fill_between(x, means-stds, means+stds, color=line.get_color(), alpha=0.15)
     else:
         valid = np.isfinite(stds)
         if np.any(valid):
-            ax.errorbar(np.array(x)[valid], means[valid], yerr=std[valid], fmt='none', color=line.get_color(), capsize=3)
+            ax.errorbar(np.array(x)[valid], means[valid], yerr=stds[valid], fmt='none', color=line.get_color(), capsize=3)
 
 def rates(runs):
     rates = set()
@@ -113,23 +113,23 @@ def size_plot(results, dropout_rates, total_train, evaluation, test_results, ben
     ylabel = f'{evaluation.title()} accuracy (%)'
     title = 'Accuracy by dataset size'
     if benefit:
-        ylabel = f'{evaluation.title()} accuracy improvement (pp)'
-        title = 'Paired dropout benefit'
-    fig, ax = figure(title, 'Number of training images', ylabel, log=True, zero=benefit)
+        ylabel = f'{evaluation.title()} Accuracy Improvement (pp)'
+        title = 'Paired Dropout Benefit'
+    fig, ax = figure(title, 'Number of Training Images', ylabel, log=True, zero=benefit)
     fractions = sorted(results)
     sizes = [int(p * total_train) for p in fractions]
     for rate in dropout_rates:
-        values = []
+        grouped_values = []
         for fraction in fractions:
             tests = None if test_results is None else test_results[fraction]
-            values.append(values(results[fraction], rate, evaluation, tests, paired=benefit))
-        line(ax, sizes, values, f'Dropout {rate}', shade=not benefit)
+            grouped_values.append(values(results[fraction], rate, evaluation, tests, paired=benefit))
+        line(ax, sizes, grouped_values, f'Dropout {rate}', shade=not benefit)
     if selected_rates is not None:
-        values = []
+        grouped_values = []
         for fraction in fractions:
             tests = None if test_results is None else test_results[fraction]
-            values.append(values(results[fraction], selected_rates[fraction], evaluation, tests, paired=benefit))
-        line(ax, sizes, values, 'Selected dropout', shade=not benefit)
+            grouped_values.append(values(results[fraction], selected_rates[fraction], evaluation, tests, paired=benefit))
+        line(ax, sizes, grouped_values, 'Selected dropout', shade=not benefit)
     ax.legend()
     return fig
 
@@ -172,7 +172,7 @@ def plot_accuracy_vs_dropout(results, total_train=54000, representative_sizes=No
 
 def plot_gap_vs_benefit(results, moderate_dropout=0.3, total_train=54000, evaluation='validation', test_results=None):
     """Graph 8: baseline gap and paired benefit (not a causal test)."""
-    fig, ax = figure('Baseline gap and dropout benefit', f'Train - {evaluation} gap (pp)', f'{evaluation.title()} accuracy improvement (pp)', zero=True)
+    fig, ax = figure('Baseline Gap and Dropout Benefit', f'Train - {evaluation} Gap (pp)', f'{evaluation.title()} Accuracy Improvement (pp)', zero=True)
     for fraction in sorted(results):
         runs = results[fraction]
         tests = None if test_results is None else test_results[fraction]
@@ -304,3 +304,16 @@ def plot_selected_test_accuracy(results, test_results, selected_rates, total_tra
 
 def plot_selected_test_benefit(results, test_results, selected_rates, total_train=54000):
     return plot_dropout_benefit(results, [], total_train, 'test', test_results, selected_rates)
+
+def plot_generalisation_gap(results, dropout_rates, total_train=54000):
+    fig, ax = figure("Generalisation Gap vs Training Dataset Size", "Training Images", "Generalisation Gap (pp)")
+    fractions = sorted(results)
+    sizes = [int(p * total_train) for p in fractions]
+    for rate in dropout_rates:
+        groups = []
+        for fraction in fractions:
+            runs = results[fraction]
+            groups.append([100 * (runs[s][rate]['train'][-1] - runs[s][rate]['validation'][-1]) for s in runs])
+        line(ax, sizes, groups, f'Dropout {rate}')
+    ax.legend()
+    return fig
