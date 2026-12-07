@@ -147,6 +147,7 @@ def plot_optimal_dropout(selected_rates, total_train=54000):
     fractions = sorted(selected_rates)
     sizes = [int(p * total_train) for p in fractions]
     rates = [selected_rates[p] for p in fractions]
+    ax.set_yticks([0.0, 0.15, 0.30, 0.45, 0.60, 0.75])
     ax.plot(sizes, rates, 'o-')
     return fig
 
@@ -180,20 +181,24 @@ def plot_gap_vs_benefit(results, moderate_dropout=0.3, total_train=54000, evalua
         for seed in runs:
             gaps.append(100 * runs[seed][0]['train'][-1] - accuracy(runs, seed, 0, evaluation, tests))
         gap = np.mean(gaps)
-        benefit = np.mean(values(runs, moderate_dropout, evaluation, tests, paired=True))
-        ax.scatter(gap, benefit, color='tab:blue')
+        benefit, benefit_std = mean_std(values(runs, moderate_dropout, evaluation,tests, paired=True))
+        ax.errorbar(gap, benefit, yerr=benefit_std, fmt='o',color='tab:blue', capsize=4)
         ax.annotate(str(int(fraction * total_train)), (gap, benefit), xytext=(4, 4), textcoords='offset points')
     return fig
 
-def sensitivity(results, alternative, labels, title, moderate_dropout, total_train):
-    fig, ax = figure(title, 'Number of training images', 'Validation accuracy improvement (pp)', log=True, zero=True)
+def sensitivity(results, alternative, labels, title, moderate_dropout, total_train, candidate_rates=None):
+    fig, ax = figure(title, 'Number of Training Images', 'Validation Accuracy Improvement (pp)', log=True, zero=True)
     fractions = sorted(set(results) & set(alternative))
     sizes = [int(p * total_train) for p in fractions]
-    for data, label in zip([results, alternative], labels):
-        values = []
+    for data, label, style in zip([results, alternative], labels, ['-', '--']):
+        grouped_values = []
         for fraction in fractions:
-            values.append(values(data[fraction], moderate_dropout, paired=True))
-        line(ax, sizes, values, label)
+            if candidate_rates is None:
+                rate = moderate_dropout
+            else:
+                rate = max(candidate_rates, key=lambda r: np.mean(values(data[fraction], r)))
+            grouped_values.append(values(data[fraction], rate, paired=True))
+        line(ax, sizes, grouped_values, label, linestyle=style)
     ax.legend()
     return fig
 
@@ -203,9 +208,9 @@ def plot_budget_sensitivity(results, alternative_results, labels=('Main budget',
     return sensitivity(results, alternative_results, labels, 'Training budget sensitivity', moderate_dropout, total_train)
 
 
-def plot_width_sensitivity(results, wide_results, labels=('256 units', '1024 units'), moderate_dropout=0.3, total_train=54000):
+def plot_width_sensitivity(results, wide_results, labels=('256 units', '1024 units'), moderate_dropout=0.3, total_train=54000, candidate_rates=None):
     """Graph 10: compare network widths."""
-    return sensitivity(results, wide_results, labels, 'Network width sensitivity', moderate_dropout, total_train)
+    return sensitivity(results, wide_results, labels, 'Network Width Sensitivity', moderate_dropout, total_train, candidate_rates)
 
 def plot_training_vs_evaluation(results, test_results=None, dropout_rates=None):
     """Graph 11: NB1 training and validation (or test) accuracy."""
@@ -306,7 +311,7 @@ def plot_selected_test_benefit(results, test_results, selected_rates, total_trai
     return plot_dropout_benefit(results, [], total_train, 'test', test_results, selected_rates)
 
 def plot_generalisation_gap(results, dropout_rates, total_train=54000):
-    fig, ax = figure("Generalisation Gap vs Training Dataset Size", "Training Images", "Generalisation Gap (pp)")
+    fig, ax = figure("Generalisation Gap vs Training Dataset Size", "Training Images", "Generalisation Gap (pp)", log=True)
     fractions = sorted(results)
     sizes = [int(p * total_train) for p in fractions]
     for rate in dropout_rates:
