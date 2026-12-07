@@ -47,7 +47,7 @@ def rates(runs):
 def accuracy(runs, seed, rate, evaluation, tests=None):
     if evaluation == "test":
         return 100 * tests[seed][rate]['Test Accuracy']
-    return 100 * tests[seed][rate]['validation'][-1]
+    return 100 * runs[seed][rate]['validation'][-1]
 
 def values(runs, rate, evaluation='validation', tests=None, paired=False):
     values = []
@@ -69,16 +69,20 @@ def learning(results, dropout, seed, loss):
         metric = 'accuracy'
         ylabel = 'Accuracy (%)'
         scale = 100
-    fig, ax = figure(f'Training and validation {metric} (p={dropout})', 'Epoch', ylabel)
+    #Mutliple Dropout Rates
+    if np.isscalar(dropout):
+        dropout = [dropout]
+    fig, ax = figure(f'Training and Validation {metric} (p={dropout})', 'Epoch', ylabel)
     seeds = list(results) if seed is None else [seed]
-    for key, label, style in zip(keys, ['Training', 'Validation'], ['-', '--']):
-        histories = []
-        for s in seeds:
-            histories.append(np.array(results[s][dropout][key]) * scale)
-        mean, std = mean_std(histories)
-        epochs = np.arange(1, len(mean) + 1)
-        line, = ax.plot(epochs, mean, label=label, linestyle=style)
-        ax.fill_between(epochs, mean - std, mean + std, color=line.get_color(), alpha=0.15)
+    for i, rate in enumerate(dropout):
+        color = f'C{i}'
+        for key, label, style in zip(keys, ['Training', 'Validation'], ['-', '--']):
+            histories = np.array([results[s][rate][key] for s in seeds])* scale
+            mean, std = mean_std(histories)
+            epochs = np.arange(1, len(mean) + 1)
+            line, = ax.plot(epochs, mean, label=f'{label} (p={rate})', linestyle=style, color=color)
+            color = line.get_color()
+            ax.fill_between(epochs, mean - std, mean + std, color=line.get_color(), alpha=0.15)
     ax.legend()
     return fig
 
@@ -220,19 +224,19 @@ def plot_width_sensitivity(results, wide_results, labels=('256 units', '1024 uni
 def plot_training_vs_evaluation(results, test_results=None, dropout_rates=None):
     """Graph 11: NB1 training and validation (or test) accuracy."""
     evaluation = 'validation' if test_results is None else 'test'
-    fig, ax = figure('Accuracy and generalisation gap', 'Dropout rate', 'Accuracy (%)')
-    available_rates = rates(results) if dropout_rates is None else dropout_rates
+    fig, ax = figure('Accuracy and Generalisation gap', 'Dropout Rate', 'Accuracy (%)')
+    plot_rates = rates(results) if dropout_rates is None else dropout_rates
     train = []
     unseen = []
-    for rate in available_rates:
+    for rate in plot_rates:
         scores = []
         for seed in results:
             scores.append(100 * results[seed][rate]['train'][-1])
         train.append(np.mean(scores))
         unseen.append(np.mean(values(results, rate, evaluation, test_results)))
-    ax.plot(available_rates, train, 'o-', label='Training')
-    ax.plot(available_rates, unseen, 'o--', label=evaluation.title())
-    ax.fill_between(available_rates, train, unseen, alpha=0.15, label='Gap')
+    ax.plot(plot_rates, train, 'o-', label='Training')
+    ax.plot(plot_rates, unseen, 'o--', label=evaluation.title())
+    ax.fill_between(plot_rates, train, unseen, alpha=0.15, label='Gap')
     ax.legend()
     return fig
 
