@@ -1,10 +1,10 @@
-import matplotlib as plt
+import matplotlib.pyplot as plt
 import numpy as np
 
 def mean_std(values):
     mean = np.mean(values, axis=0)
-    if len(values > 1):
-        std = np.std(values, axis=0)
+    if len(values) > 1:
+        std = np.std(values, axis=0, ddof=1)
     else:
         std = 0
     return mean, std
@@ -14,7 +14,7 @@ def figure(title, xlabel, ylabel, log=False, zero=False):
     ax.set_title(title)
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
-    ax.grid(alpa=0.2)
+    ax.grid(alpha=0.2)
     if log:
         ax.set_xscale('log')
     if zero:
@@ -30,13 +30,13 @@ def line(ax, x, values, label, color=None, linestyle='-', shade=False):
         stds.append(std)
     means = np.array(means)
     stds = np.array(stds)
-    line = ax.plot(x, means, marker='o', label=label, color=color, linestyle=linestyle)
+    line, = ax.plot(x, means, marker='o', label=label, color=color, linestyle=linestyle)
     if shade: 
         ax.fill_between(x, means-stds, means+stds, color=line.get_color(), alpha=0.15)
     else:
         valid = np.isfinite(stds)
         if np.any(valid):
-            ax.errorbar(np.array(x)[valid], means[valid], yerr=std[valid], fmt='none', color=line.get_color(), capsize=3)
+            ax.errorbar(np.array(x)[valid], means[valid], yerr=stds[valid], fmt='none', color=line.get_color(), capsize=3)
 
 def rates(runs):
     rates = set()
@@ -47,7 +47,7 @@ def rates(runs):
 def accuracy(runs, seed, rate, evaluation, tests=None):
     if evaluation == "test":
         return 100 * tests[seed][rate]['Test Accuracy']
-    return 100 * tests[seed][rate]['Validation Accuracy']
+    return 100 * tests[seed][rate]['validation'][-1]
 
 def values(runs, rate, evaluation='validation', tests=None, paired=False):
     values = []
@@ -101,7 +101,7 @@ def plot_miniature_experiment(results, moderate_dropout=0.3, total_train=54000):
         for fraction in fractions:
             means.append(np.mean(values(results[fraction], rate)))
         ax.bar(x + offset, means, width=0.36, label=f'p={rate}', color=color)
-    ax.set_xticks(x, [int(p * total_train) for p in fractions])
+    ax.set_xticks(x, [round(p * total_train) for p in fractions])
     ax.legend()
     return fig
 
@@ -113,19 +113,19 @@ def size_plot(results, dropout_rates, total_train, evaluation, test_results, ben
         title = 'Paired dropout benefit'
     fig, ax = figure(title, 'Number of training images', ylabel, log=True, zero=benefit)
     fractions = sorted(results)
-    sizes = [int(p * total_train) for p in fractions]
+    sizes = [round(p * total_train) for p in fractions]
     for rate in dropout_rates:
-        values = []
+        grouped_values = []
         for fraction in fractions:
             tests = None if test_results is None else test_results[fraction]
-            values.append(values(results[fraction], rate, evaluation, tests, paired=benefit))
-        line(ax, sizes, values, f'Dropout {rate}', shade=not benefit)
+            grouped_values.append(values(results[fraction], rate, evaluation, tests, paired=benefit))
+        line(ax, sizes, grouped_values, f'Dropout {rate}', shade=not benefit)
     if selected_rates is not None:
-        values = []
+        grouped_values = []
         for fraction in fractions:
             tests = None if test_results is None else test_results[fraction]
-            values.append(values(results[fraction], selected_rates[fraction], evaluation, tests, paired=benefit))
-        line(ax, sizes, values, 'Selected dropout', shade=not benefit)
+            grouped_values.append(values(results[fraction], selected_rates[fraction], evaluation, tests, paired=benefit))
+        line(ax, sizes, grouped_values, 'Selected dropout', shade=not benefit)
     ax.legend()
     return fig
 
@@ -141,7 +141,7 @@ def plot_optimal_dropout(selected_rates, total_train=54000):
     """Pass a dictionary of dataset fractions and already selected dropout rates."""
     fig, ax = figure('Selected dropout', 'Number of training images', 'Dropout rate', log=True)
     fractions = sorted(selected_rates)
-    sizes = [int(p * total_train) for p in fractions]
+    sizes = [round(p * total_train) for p in fractions]
     rates = [selected_rates[p] for p in fractions]
     ax.plot(sizes, rates, 'o-')
     return fig
@@ -158,11 +158,11 @@ def plot_accuracy_vs_dropout(results, total_train=54000, representative_sizes=No
             continue
         runs = results[fraction]
         tests = None if test_results is None else test_results[fraction]
-        rates = rates(runs) if dropout_rates is None else dropout_rates
-        values = []
-        for rate in rates:
-            values.append(values(runs, rate, evaluation, tests))
-        line(ax, rates, values, f'N={size:,}', shade=True, linestyle='--')
+        available_rates = rates(runs) if dropout_rates is None else dropout_rates
+        grouped_values = []
+        for rate in available_rates:
+            grouped_values.append(values(runs, rate, evaluation, tests))
+        line(ax, available_rates, grouped_values, f'N={size:,}', shade=True, linestyle='--')
     ax.legend()
     return fig
 
@@ -176,20 +176,22 @@ def plot_gap_vs_benefit(results, moderate_dropout=0.3, total_train=54000, evalua
         for seed in runs:
             gaps.append(100 * runs[seed][0]['train'][-1] - accuracy(runs, seed, 0, evaluation, tests))
         gap = np.mean(gaps)
-        benefit = np.mean(values(runs, moderate_dropout, evaluation, tests, paired=True))
+        paired_benefits = values(runs, moderate_dropout, evaluation, tests, paired=True)
+        benefit, benefit_std = mean_std(paired_benefits)
         ax.scatter(gap, benefit, color='tab:blue')
+        ax.errorbar(gap, benefit, yerr=benefit_std, fmt='o', capsize=4, color='tab:blue')
         ax.annotate(str(int(fraction * total_train)), (gap, benefit), xytext=(4, 4), textcoords='offset points')
     return fig
 
 def sensitivity(results, alternative, labels, title, moderate_dropout, total_train):
     fig, ax = figure(title, 'Number of training images', 'Validation accuracy improvement (pp)', log=True, zero=True)
     fractions = sorted(set(results) & set(alternative))
-    sizes = [int(p * total_train) for p in fractions]
+    sizes = [round(p * total_train) for p in fractions]
     for data, label in zip([results, alternative], labels):
-        values = []
+        grouped_values = []
         for fraction in fractions:
-            values.append(values(data[fraction], moderate_dropout, paired=True))
-        line(ax, sizes, values, label)
+            grouped_values.append(values(data[fraction], moderate_dropout, paired=True))
+        line(ax, sizes, grouped_values, label)
     ax.legend()
     return fig
 
@@ -199,26 +201,38 @@ def plot_budget_sensitivity(results, alternative_results, labels=('Main budget',
     return sensitivity(results, alternative_results, labels, 'Training budget sensitivity', moderate_dropout, total_train)
 
 
-def plot_width_sensitivity(results, wide_results, labels=('256 units', '1024 units'), moderate_dropout=0.3, total_train=54000):
-    """Graph 10: compare network widths."""
-    return sensitivity(results, wide_results, labels, 'Network width sensitivity', moderate_dropout, total_train)
+def plot_width_sensitivity(results, wide_results, labels=('256 units', '1024 units'), dropout_rates=(0.0, 0.30, 0.60), total_train=54000):
+    """Graph 10: compare validation-selected dropout benefits across network widths."""
+    fig, ax = figure('Network Width Sensitivity', 'Number of Training Images', 'Validation Accuracy Improvement (pp)', log=True, zero=True)
+    fractions = sorted(set(results) & set(wide_results))
+    sizes = [round(p * total_train) for p in fractions]
+    for data, label in zip([results, wide_results], labels):
+        grouped_values = []
+        for fraction in fractions:
+            runs = data[fraction]
+            best_rate = max(dropout_rates, key=lambda r: np.mean(values(runs, r, evaluation='validation')))
+            paired_benefits = values(runs, best_rate, evaluation='validation', paired=True)
+            grouped_values.append(paired_benefits)
+        line(ax, sizes, grouped_values, label)
+    ax.legend()
+    return fig
 
 def plot_training_vs_evaluation(results, test_results=None, dropout_rates=None):
     """Graph 11: NB1 training and validation (or test) accuracy."""
     evaluation = 'validation' if test_results is None else 'test'
     fig, ax = figure('Accuracy and generalisation gap', 'Dropout rate', 'Accuracy (%)')
-    rates = rates(results) if dropout_rates is None else dropout_rates
+    available_rates = rates(results) if dropout_rates is None else dropout_rates
     train = []
     unseen = []
-    for rate in rates:
+    for rate in available_rates:
         scores = []
         for seed in results:
             scores.append(100 * results[seed][rate]['train'][-1])
         train.append(np.mean(scores))
         unseen.append(np.mean(values(results, rate, evaluation, test_results)))
-    ax.plot(rates, train, 'o-', label='Training')
-    ax.plot(rates, unseen, 'o--', label=evaluation.title())
-    ax.fill_between(rates, train, unseen, alpha=0.15, label='Gap')
+    ax.plot(available_rates, train, 'o-', label='Training')
+    ax.plot(available_rates, unseen, 'o--', label=evaluation.title())
+    ax.fill_between(available_rates, train, unseen, alpha=0.15, label='Gap')
     ax.legend()
     return fig
 
@@ -226,18 +240,18 @@ def plot_dropout_heatmap(results, total_train=54000, evaluation='validation', te
     """Graph 12: paired mean benefit for each size and rate."""
     fig, ax = figure('Paired dropout benefit heatmap', 'Number of training images', 'Dropout rate')
     fractions = sorted(results)
-    rates = sorted(set(rate for p in fractions for rate in rates(results[p])))
-    matrix = np.full((len(rates), len(fractions)), np.nan)
+    available_rates = sorted(set(rate for p in fractions for rate in rates(results[p])))
+    matrix = np.full((len(available_rates), len(fractions)), np.nan)
     for j, fraction in enumerate(fractions):
         runs = results[fraction]
         tests = None if test_results is None else test_results[fraction]
-        for i, rate in enumerate(rates):
+        for i, rate in enumerate(available_rates):
             if rate in rates(runs):
                 matrix[i, j] = np.mean(values(runs, rate, evaluation, tests, paired=True))
     limit = max(np.nanmax(np.abs(matrix)), 0.000001)
     image = ax.imshow(matrix, origin='lower', aspect='auto', cmap='RdBu', vmin=-limit, vmax=limit)
-    ax.set_xticks(range(len(fractions)), [int(p * total_train) for p in fractions], rotation=45)
-    ax.set_yticks(range(len(rates)), rates)
+    ax.set_xticks(range(len(fractions)), [round(p * total_train) for p in fractions], rotation=45)
+    ax.set_yticks(range(len(available_rates)), rates)
     ax.grid(False)
     fig.colorbar(image, ax=ax, label=f'{evaluation.title()} accuracy improvement (pp)')
     return fig
@@ -284,12 +298,12 @@ def plot_learning_rate(results, dropout_rates=None):
     """Graph 15: tuning results [learning_rate][seed][dropout]."""
     fig, ax = figure('Learning-rate tuning', 'Learning rate', 'Validation accuracy (%)', log=True)
     learning_rates = sorted(results)
-    rates = rates(results[learning_rates[0]]) if dropout_rates is None else dropout_rates
-    for rate in rates:
-        values = []
+    available_rates = rates(results[learning_rates[0]]) if dropout_rates is None else dropout_rates
+    for rate in available_rates:
+        grouped_values = []
         for lr in learning_rates:
-            values.append(values(results[lr], rate))
-        line(ax, learning_rates, values, f'p={rate}')
+            grouped_values.append(values(results[lr], rate))
+        line(ax, learning_rates, grouped_values, f'p={rate}')
     ax.legend()
     return fig
 
