@@ -9,6 +9,15 @@ def mean_std(values):
         std = 0
     return mean, std
 
+def find_best_models(results):
+    best_models = {}
+    for percent in sorted(results):
+        runs = results[percent]
+        dropout_rates = rates(runs)
+        best_dropout = max(dropout_rates, key=lambda r: np.mean(values(runs, r, evaluation='validation')))
+        best_models[percent] = best_dropout
+    return best_models
+
 def figure(title, xlabel, ylabel, log=False, zero=False):
     fig, ax = plt.subplots(figsize=(7,5))
     ax.set_title(title)
@@ -255,7 +264,7 @@ def plot_dropout_heatmap(results, total_train=54000, evaluation='validation', te
     limit = max(np.nanmax(np.abs(matrix)), 0.000001)
     image = ax.imshow(matrix, origin='lower', aspect='auto', cmap='RdBu', vmin=-limit, vmax=limit)
     ax.set_xticks(range(len(fractions)), [round(p * total_train) for p in fractions], rotation=45)
-    ax.set_yticks(range(len(available_rates)), rates)
+    ax.set_yticks(range(len(available_rates)), available_rates)
     ax.grid(False)
     fig.colorbar(image, ax=ax, label=f'{evaluation.title()} accuracy improvement (pp)')
     return fig
@@ -300,14 +309,22 @@ def plot_relu_coverage():
 
 def plot_learning_rate(results, dropout_rates=None):
     """Graph 15: tuning results [learning_rate][seed][dropout]."""
-    fig, ax = figure('Learning-rate tuning', 'Learning rate', 'Validation accuracy (%)', log=True)
-    learning_rates = sorted(results)
-    available_rates = rates(results[learning_rates[0]]) if dropout_rates is None else dropout_rates
-    for rate in available_rates:
-        grouped_values = []
-        for lr in learning_rates:
-            grouped_values.append(values(results[lr], rate))
-        line(ax, learning_rates, grouped_values, f'p={rate}')
+    fig, ax = plt.subplots(figsize=(8,5))
+    learning_rates = sorted(results.keys())
+    grouped_values = []
+    for lr in learning_rates:
+        validation_accuracies = np.array(results[lr]) * 100
+        grouped_values.append(validation_accuracies)
+    line(ax, learning_rates, grouped_values, 'Validation Accuracy')
+    ax.set_title('Learning rate sensitivity')
+    ax.set_xlabel('Learning rate')
+    ax.set_ylabel('Validation accuracy (%)')
+
+    ax.set_xscale('log')
+    ax.set_xticks(learning_rates)
+    ax.set_xticklabels([str(lr) for lr in learning_rates])
+
+    ax.grid(alpha=0.2)
     ax.legend()
     return fig
 
