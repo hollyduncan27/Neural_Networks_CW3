@@ -310,6 +310,42 @@ def plot_selected_test_accuracy(results, test_results, selected_rates, total_tra
 def plot_selected_test_benefit(results, test_results, selected_rates, total_train=54000):
     return plot_dropout_benefit(results, [], total_train, 'test', test_results, selected_rates)
 
+<<<<<<< HEAD
+
+# TUNING
+
+# Learning rate tuning
+def tune(LEARNING_RATES, seeds, epochs,
+         train_dataset, validation_dataset, test_dataset,
+         random_sample, make_model, train):
+
+    results = {}
+
+    for rate in LEARNING_RATES:
+        results[rate] = []
+
+    for seed in seeds:
+        x_train, x_validation, x_test, y_train, y_validation, y_test = random_sample(
+            train_dataset, validation_dataset, test_dataset, seed)
+
+        for rate in LEARNING_RATES:
+
+            model = make_model(0.0, seed)
+
+            history = train(
+                model, x_train, y_train,
+                x_validation, y_validation,
+                seed, verbose=False,
+                epochs=epochs, learning_rate=rate
+            )
+
+            validation_accuracy = history["validation"][-1]
+            results[rate].append(validation_accuracy)
+
+            print(f"Seed: {seed} | Learning Rate: {rate} | Validation Accuracy: {validation_accuracy:.4f}")
+
+    return results
+=======
 def plot_generalisation_gap(results, dropout_rates, total_train=54000):
     fig, ax = figure("Generalisation Gap vs Training Dataset Size", "Training Images", "Generalisation Gap (pp)", log=True)
     fractions = sorted(results)
@@ -322,3 +358,4 @@ def plot_generalisation_gap(results, dropout_rates, total_train=54000):
         line(ax, sizes, groups, f'Dropout {rate}')
     ax.legend()
     return fig
+>>>>>>> 09d0ed3cc99e4cc0958c5e2eaa03833a58fe56cf
