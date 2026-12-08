@@ -214,8 +214,10 @@ def plot_budget_sensitivity(results, alternative_results, labels=('Main budget',
     return sensitivity(results, alternative_results, labels, 'Training budget sensitivity', moderate_dropout, total_train)
 
 
-def plot_width_sensitivity(results, wide_results, labels=('256 units', '1024 units'), dropout_rates=(0.0, 0.30, 0.60), total_train=54000):
+def plot_width_sensitivity(results, wide_results, labels=('256 units', '1024 units'), dropout_rates=(0.0, 0.30, 0.60), total_train=54000, candidate_rates=None):
     """Graph 10: compare validation-selected dropout benefits across network widths."""
+    if candidate_rates is not None:        # NB2 passes the rates as candidate_rates
+        dropout_rates = candidate_rates
     fig, ax = figure('Network Width Sensitivity', 'Number of Training Images', 'Validation Accuracy Improvement (pp)', log=True, zero=True)
     fractions = sorted(set(results) & set(wide_results))
     sizes = [round(p * total_train) for p in fractions]
@@ -335,3 +337,16 @@ def plot_selected_test_accuracy(results, test_results, selected_rates, total_tra
 
 def plot_selected_test_benefit(results, test_results, selected_rates, total_train=54000):
     return plot_dropout_benefit(results, [], total_train, 'test', test_results, selected_rates)
+
+def plot_generalisation_gap(results, dropout_rates, total_train=54000):
+    fig, ax = figure("Generalisation Gap vs Training Dataset Size", "Training Images", "Generalisation Gap (pp)", log=True)
+    fractions = sorted(results)
+    sizes = [int(p * total_train) for p in fractions]
+    for rate in dropout_rates:
+        groups = []
+        for fraction in fractions:
+            runs = results[fraction]
+            groups.append([100 * (runs[s][rate]['train'][-1] - runs[s][rate]['validation'][-1]) for s in runs])
+        line(ax, sizes, groups, f'Dropout {rate}')
+    ax.legend()
+    return fig
