@@ -358,22 +358,22 @@ def plot_generalisation_gap(results, dropout_rates, total_train=54000):
 # TUNING
 
 # Learning rate tuning
-def tune(LEARNING_RATES, seeds, epochs,
+def tune(learning_rate, epochs,
          train_dataset, validation_dataset, test_dataset,
-         random_sample, make_model, train):
+         random_sample, make_model, train, dropout_rate=0.0, seeds=None):
+
 
     results = {}
-
-    for rate in LEARNING_RATES:
+    for rate in learning_rate:
         results[rate] = []
 
     for seed in seeds:
         x_train, x_validation, x_test, y_train, y_validation, y_test = random_sample(
             train_dataset, validation_dataset, test_dataset, seed)
 
-        for rate in LEARNING_RATES:
+        for rate in learning_rate:
 
-            model = make_model(0.0, seed)
+            model = make_model(dropout_rate, seed, wide=False)
 
             history = train(
                 model, x_train, y_train,
@@ -385,6 +385,5 @@ def tune(LEARNING_RATES, seeds, epochs,
             validation_accuracy = history["validation"][-1]
             results[rate].append(validation_accuracy)
 
-            print(f"Seed: {seed} | Learning Rate: {rate} | Validation Accuracy: {validation_accuracy:.4f}")
-
+            print(f"Dropout: {dropout_rate} | Seed: {seed} | Learning Rate: {rate} | Validation Accuracy: {validation_accuracy:.4f}")
     return results
