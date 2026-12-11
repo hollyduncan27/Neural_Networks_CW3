@@ -229,6 +229,10 @@ def plot_width_sensitivity(results, wide_results, labels=('256 units', '1024 uni
             paired_benefits = values(runs, best_rate, evaluation='validation', paired=True)
             grouped_values.append(paired_benefits)
         line(ax, sizes, grouped_values, label)
+    ax.set_xticks(sizes)
+    ax.set_xticklabels([f"{size:,}" for size in sizes])
+    ax.set_xlim(min(sizes) / 1.1, max(sizes) * 1.1)
+    ax.tick_params(axis='x', which='minor', bottom=False)
     ax.legend()
     return fig
 
